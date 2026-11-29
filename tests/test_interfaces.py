@@ -56,10 +56,17 @@ def test_mcp_stdio(proj):
             await s.initialize()
             names = {t.name for t in (await s.list_tools()).tools}
             res = await s.call_tool("who_calls", {"name": "apply_discount"})
-            return names, res.content[0].text
-    names, text = asyncio.run(run())
+            # optional arguments: given ('into') and left out ('after')
+            ins = await s.call_tool("insert_symbol", {"file": "shop/cart.py", "into": "Cart",
+                                                      "new_source": "def empty(self):\n    return not self.items\n"})
+            chk = await s.call_tool("check", {"files": ["shop/cart.py"]})
+            return names, res.content[0].text, ins.content[0].text, chk.content[0].text
+    names, text, inserted, checked = asyncio.run(run())
     assert names == EXPECTED_TOOLS
     assert "2 call(s)" in text
+    assert inserted.startswith("Inserted into Cart in shop/cart.py")
+    assert "    def empty(self):" in (proj / "shop/cart.py").read_text()
+    assert checked.startswith("RESULT:") and "TESTS (pytest, 1 related" in checked
 
 
 def _free_port() -> int:

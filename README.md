@@ -47,6 +47,24 @@ For Java tests, Mimir looks for Maven or Gradle in this order:
 
 So a project without a wrapper still works if any other project on the machine has one.
 
+## What it costs and saves
+
+Measured on a real 79-file Spring Boot project (about 4 characters per token).
+Mimir helps in some places and costs more in others:
+
+| Task | With Mimir | Without Mimir |
+|---|---|---|
+| Fixed cost: tool descriptions, once per session | ~950 tokens | 0 |
+| Understand a 359-line file | ~770 (`outline`) | ~4,650 (read it all) |
+| Look up one method and its callers | ~340 | ~340 if the agent searches first and reads only those lines; ~4,900 if it reads the whole file |
+| Test results after a bug | ~645, **including** the wanted/actual values | ~617 for the last 60 lines of Maven output, **without** them |
+| Change one line in a 16-line method with `replace_symbol` | ~240 | ~75 with an exact-text edit |
+
+So the guide tells agents to make small edits with their own edit tool and
+then run `check`, and to keep `replace_symbol` for rewriting whole symbols.
+Whether agents finish real tasks faster or with fewer mistakes with Mimir has
+not been benchmarked yet.
+
 ## Safe to use with any AI
 
 Mimir is a **tool the AI calls**, like a linter or a test runner. It is

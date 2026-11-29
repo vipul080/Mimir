@@ -19,7 +19,7 @@ from .lang import backend_for
 from .feedback import check as _check
 
 GUIDE = """Mimir gives you a structural view of the project{where}.
-Prefer it over reading whole files or searching text:
+Use it to read only what you need instead of whole files:
 1. repo_map            see the project's shape (files, classes, methods)
 2. outline FILE        a file's signatures without bodies
 3. get_symbol NAME     one function/method/class with line numbers
@@ -28,12 +28,14 @@ Prefer it over reading whole files or searching text:
 4. who_calls NAME      every call site, before changing behaviour or a signature
 5. checkpoint LABEL    save the project before a risky change; restore ID to undo,
                        list_checkpoints to see them, diff_since ID to review changes
-6. replace_symbol      rewrite a whole function/class by name; refuses edits
-                       that break syntax and returns related test results
+6. check [FILES]       syntax, lint and related tests after every edit
 7. insert_symbol FILE  add a new function/method/class: into CLASS (end of its
                        body), after NAME, or at the end of the file
 8. create_file PATH    start a new file (never overwrites; code must parse)
-9. check [FILES]       syntax, lint and related tests after any other edit
+9. replace_symbol      rewrite a whole function/class by name; refuses edits
+                       that break syntax and returns related test results
+For small edits (a few lines), use your own edit tool and then run check:
+replace_symbol makes you write out the whole function, which costs more.
 Supported languages: Python, Java."""
 
 MAX_DIFF = 8000  # characters of each edit's diff kept in the activity log
