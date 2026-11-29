@@ -165,17 +165,20 @@ beyond this computer unless a token is set.
 mimir dashboard C:\path\to\project
 ```
 
-A local web page that shows, live:
+A local web page, laid out like an IDE, for watching the AI work and stepping in:
 
-- every tool call the agent makes, tagged *checks pass*, *checks fail*, *refused* or *rolled back*
-- whether the project's checks are currently passing
-- which files changed since the last checkpoint
-- all checkpoints, with **Diff** and **Restore** buttons
+- **Explorer:** the project's files, marking the ones the AI read (blue dot) or edited (orange dot) and the ones changed since the last checkpoint (**M**/**A**/**D**). Press `/` to filter.
+- **Activity:** every tool call as it happens, filterable by reads, edits, checks and problems, and searchable. Expanding an edit shows **the exact diff it made** and the test results that followed.
+- **Code:** a syntax-highlighted viewer with a symbol list. The lines the AI read or edited are highlighted. Click any file in an activity entry to jump straight to its lines.
+- **Checks:** current status and a strip of the last 30 results, so you can see when things broke and when they were fixed.
+- **Context saved:** how much less code the AI read by using `outline` and `get_symbol` instead of opening whole files.
+- **Changes and checkpoints:** files changed since the last checkpoint, with **Diff** and **Restore**.
 
-You can run checks or save a checkpoint yourself. Your actions appear in
-the feed tagged **YOU**. The dashboard listens on `127.0.0.1` only and
-rejects requests from other websites. Every action is logged to
-`<project>/.mimir/activity.jsonl`.
+It has light and dark themes and works on a phone. You can run checks or
+save a checkpoint yourself; your actions appear tagged **YOU**. The
+dashboard listens on `127.0.0.1` only, rejects requests from other
+websites, and only shows source files inside the project. Every action is
+logged to `<project>/.mimir/activity.jsonl`.
 
 ## Environment variables
 

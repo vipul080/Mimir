@@ -6,6 +6,7 @@ Mimir never contacts an AI provider and never reads credentials. The AI
 calls Mimir, not the other way round."""
 from __future__ import annotations
 
+import difflib
 import time
 from pathlib import Path
 
@@ -30,6 +31,8 @@ Prefer it over reading whole files or searching text:
 7. check [FILES]       syntax, lint and related tests after any other edit
 Supported languages: Python, Java."""
 
+MAX_DIFF = 8000  # characters of each edit's diff kept in the activity log
+
 
 class Mimir:
     def __init__(self, root: str | Path, actor: str = "ai"):
@@ -41,13 +44,25 @@ class Mimir:
         self.cps = Checkpoints(self.root)
 
     def _logged(self, tool: str, args: dict, fn) -> str:
+        """Run fn, log it, return its text. fn may return (text, extra) to add
+        details for the dashboard (files touched, diffs, sizes)."""
         t = time.perf_counter()
+        extra = None
         try:
             result = fn()
+            if isinstance(result, tuple):
+                result, extra = result
         except (EditError, ValueError, FileNotFoundError, NotADirectoryError) as e:
             result = f"ERROR: {e}"
-        activity.write(self.root, tool, args, result, int((time.perf_counter() - t) * 1000), by=self.actor)
+        activity.write(self.root, tool, args, result, int((time.perf_counter() - t) * 1000),
+                       by=self.actor, extra=extra)
         return result
+
+    def _chars(self, rel: str) -> int:
+        try:
+            return len((self.root / rel).read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            return 0
 
     def guide(self) -> str:
         return GUIDE.format(where=f" at {self.root}")
@@ -56,14 +71,20 @@ class Mimir:
         return self._logged("repo_map", {}, self.cm.repo_map)
 
     def outline(self, file: str) -> str:
-        return self._logged("outline", {"file": file}, lambda: self.cm.outline(file))
+        def run():
+            text = self.cm.outline(file)
+            rel = self.cm.rel(file)
+            return text, {"files": [{"path": rel, "kind": "read"}], "full_chars": self._chars(rel)}
+        return self._logged("outline", {"file": file}, run)
 
     def get_symbol(self, name: str) -> str:
         def run():
             hits = self.cm.find(name)
             if not hits:
                 return f"No symbol named '{name}'. Try repo_map or outline FILE."
-            return "\n\n".join(self.cm.source(h) for h in hits)
+            text = "\n\n".join(self.cm.source(h) for h in hits)
+            files = [{"path": h.file, "start": h.start, "end": h.end, "kind": "read"} for h in hits]
+            return text, {"files": files, "full_chars": sum(self._chars(f) for f in {h.file for h in hits})}
         return self._logged("get_symbol", {"name": name}, run)
 
     def who_calls(self, name: str) -> str:
@@ -77,8 +98,18 @@ class Mimir:
 
     def replace_symbol(self, name: str, new_source: str) -> str:
         def run():
+            hits = self.cm.find(name)
+            before = (self.root / hits[0].file).read_text(encoding="utf-8", errors="replace") \
+                if len(hits) == 1 else None
             rel = _replace_symbol(self.cm, name, new_source)
-            return f"Replaced {name} in {rel}.\n" + _check(self.cm, [rel])
+            after = (self.root / rel).read_text(encoding="utf-8", errors="replace")
+            diff = "\n".join(difflib.unified_diff(before.splitlines(), after.splitlines(),
+                                                  f"a/{rel}", f"b/{rel}", lineterm="", n=2))
+            new = [s for s in self.cm.file_info(rel).symbols if s.qualname == hits[0].qualname
+                   and abs(s.start - hits[0].start) < 5]
+            span = {"start": new[0].start, "end": new[0].end} if new else {}
+            text = f"Replaced {name} in {rel}.\n" + _check(self.cm, [rel])
+            return text, {"files": [{"path": rel, "kind": "edit", **span}], "diff": diff[:MAX_DIFF]}
         return self._logged("replace_symbol", {"name": name, "new_source": new_source}, run)
 
     def check(self, files: list[str] | None = None) -> str:
@@ -103,6 +134,8 @@ class Mimir:
             r = self.cps.restore(checkpoint_id)
             if r["safety_checkpoint"] is None:
                 return f"Already identical to {checkpoint_id}; nothing to do."
-            return (f"Restored to {checkpoint_id} (undo with restore {r['safety_checkpoint']}).\n"
+            text = (f"Restored to {checkpoint_id} (undo with restore {r['safety_checkpoint']}).\n"
                     f"modified: {r['modified']}\nre-created: {r['deleted']}\nremoved: {r['added']}")
+            touched = r["modified"] + r["deleted"]
+            return text, {"files": [{"path": f, "kind": "edit"} for f in touched]}
         return self._logged("restore", {"checkpoint_id": checkpoint_id}, run)

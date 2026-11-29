@@ -20,15 +20,47 @@ from .api import Mimir
 
 PAGE = Path(__file__).with_name("dashboard.html")
 EDIT_TOOLS = {"replace_symbol", "restore"}
+MAX_VIEW_BYTES = 1_000_000
+
+
+def check_history(entries: list[dict], limit: int = 30) -> list[dict]:
+    """Every check result in the log (oldest first), from either side."""
+    out = []
+    for e in entries:
+        m = re.search(r"RESULT: (ok|FAIL)", e.get("result_head", ""))
+        if m:
+            out.append({"ok": m.group(1) == "ok", "time": e["time"], "by": e.get("by", "ai"),
+                        "tool": e["tool"], "n": e["n"]})
+    return out[-limit:]
 
 
 def last_check(entries: list[dict]) -> dict | None:
-    """The most recent check result found in the log, from either side."""
-    for e in reversed(entries):
-        m = re.search(r"RESULT: (ok|FAIL)", e.get("result_head", ""))
-        if m:
-            return {"ok": m.group(1) == "ok", "time": e["time"], "by": e.get("by", "ai"), "tool": e["tool"]}
-    return None
+    hist = check_history(entries, 1)
+    return hist[-1] if hist else None
+
+
+def touched_files(entries: list[dict]) -> dict[str, dict]:
+    """Per file: whether the AI read it, edited it, and which line ranges."""
+    out: dict[str, dict] = {}
+    for e in entries:
+        if e.get("by", "ai") != "ai":
+            continue
+        for f in e.get("files", []):
+            t = out.setdefault(f["path"], {"read": False, "edit": False, "ranges": []})
+            t[f["kind"]] = True
+            if "start" in f:
+                t["ranges"].append({"start": f["start"], "end": f["end"], "kind": f["kind"], "n": e["n"]})
+    return out
+
+
+def context_saved(entries: list[dict]) -> dict:
+    """How much the AI did *not* have to read: whole-file size minus what
+    outline/get_symbol actually returned. repo_map is left out on purpose,
+    since without Mimir an agent would not read every file either."""
+    full = sum(e.get("full_chars", 0) for e in entries if "full_chars" in e)
+    used = sum(e["result_chars"] for e in entries if "full_chars" in e)
+    return {"full": full, "used": used, "saved": max(0, full - used),
+            "lookups": sum(1 for e in entries if "full_chars" in e)}
 
 
 class App:
@@ -56,9 +88,32 @@ class App:
                 "files": len(self.cm.source_files()),
             },
             "last_check": last_check(everything),
+            "check_history": check_history(everything),
+            "context": context_saved(everything),
+            "touched": touched_files(everything),
             "checkpoints": cps,
             "changes": self.cps.changes(latest) if latest else None,
             "changes_since": latest,
+        }
+
+    def tree(self) -> dict:
+        from .lang import backend_for
+        return {"files": [{"path": f, "lang": backend_for(f).name} for f in self.cm.source_files()]}
+
+    def file(self, rel: str) -> dict:
+        """Source and symbols of one project source file. Only files the code
+        map lists can be opened, so nothing outside the project is reachable."""
+        if rel not in set(self.cm.source_files()):
+            raise ValueError(f"not a source file in this project: {rel}")
+        path = self.root / rel
+        if path.stat().st_size > MAX_VIEW_BYTES:
+            raise ValueError("file too large to show")
+        info = self.cm.file_info(rel)
+        from .lang import backend_for
+        return {
+            "path": rel, "lang": backend_for(rel).name, "lines": info.lines, "error": info.error,
+            "symbols": [{"qualname": s.qualname, "kind": s.kind, "start": s.start, "end": s.end,
+                         "signature": s.signature} for s in info.symbols],
         }
 
     def run_check(self) -> str:
@@ -105,7 +160,11 @@ def make_handler(app: App, port: int):
                     return self._json(app.state(int(q.get("since", ["0"])[0])))
                 if url.path == "/api/diff":
                     return self._json({"diff": app.cps.diff(q["id"][0])})
-            except (ValueError, KeyError) as e:
+                if url.path == "/api/tree":
+                    return self._json(app.tree())
+                if url.path == "/api/file":
+                    return self._json(app.file(q["path"][0]))
+            except (ValueError, KeyError, OSError) as e:
                 return self._json({"error": str(e)}, 400)
             self._send(404, b"not found", "text/plain")
 
