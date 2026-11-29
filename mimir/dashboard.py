@@ -19,7 +19,7 @@ from . import activity
 from .api import Mimir
 
 PAGE = Path(__file__).with_name("dashboard.html")
-EDIT_TOOLS = {"replace_symbol", "restore"}
+EDIT_TOOLS = {"replace_symbol", "insert_symbol", "create_file", "restore"}
 MAX_VIEW_BYTES = 1_000_000
 
 

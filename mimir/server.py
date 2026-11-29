@@ -56,6 +56,22 @@ def build(m: Mimir) -> MCPServer:
         return m.replace_symbol(name, new_source)
 
     @mcp.tool()
+    def insert_symbol(file: str, new_source: str, after: str | None = None, into: str | None = None) -> str:
+        """Add a new function, method or class to an existing file.
+        into: a class name, to add at the end of that class's body.
+        after: a symbol name, to add right after it at the same indentation.
+        Neither: add at the end of the file. Indentation is fixed for you.
+        Refused if it would break syntax. Returns check results."""
+        return m.insert_symbol(file, new_source, after=after, into=into)
+
+    @mcp.tool()
+    def create_file(path: str, content: str) -> str:
+        """Create a new file (source, test, config or docs) inside the project.
+        Never overwrites an existing file; code that does not parse is refused.
+        Returns check results for source files."""
+        return m.create_file(path, content)
+
+    @mcp.tool()
     def check(files: list[str] | None = None) -> str:
         """Syntax, lint and tests. With files: only those files and the tests
         related to them. Without: the whole project and full test suite."""

@@ -23,6 +23,8 @@ shares it with the AI working on it.
 | `get_symbol NAME` | reading a file, then searching it | Source of one function or class, with line numbers |
 | `who_calls NAME` | `grep` | Every call site, with the calling function |
 | `replace_symbol NAME` | exact-string find and replace | Rewrites a function or class by name, fixes indentation, **refuses edits that break syntax**, then runs the related tests |
+| `insert_symbol FILE` | pasting code into the right spot by hand | Adds a new function, method or class `into` a class, `after` a symbol, or at the end of the file, with indentation handled. Refuses edits that break syntax |
+| `create_file PATH` | writing a file blindly | Starts a new source, test, config or docs file. Never overwrites, never writes outside the project or into hidden folders, and refuses code that doesn't parse |
 | `check [FILES]` | running tools by hand | Syntax, lint and **only the tests related to the changed files**, summarised to the failures |
 | `checkpoint` / `restore` / `diff_since` / `list_checkpoints` | git stash juggling | Snapshot the project, see what changed, and roll back. A restore can itself be undone |
 

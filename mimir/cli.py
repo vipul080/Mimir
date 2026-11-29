@@ -7,6 +7,8 @@ tool names, so the same guide works for both.
   mimir get_symbol Cart.total
   mimir who_calls applyDiscount
   mimir replace_symbol Pricing.applyDiscount --file new_code.txt   (or pipe it on stdin)
+  mimir insert_symbol src/shop/Cart.java --into Cart --source new_method.txt
+  mimir create_file tests/test_ledger.py --source content.txt
   mimir check [FILES...]
   mimir checkpoint "before refactor" | list_checkpoints | diff_since ID | restore ID
   mimir guide                       print instructions to paste into AGENTS.md / GEMINI.md / CLAUDE.md
@@ -25,7 +27,8 @@ from .api import Mimir
 
 CLI_NOTE = """
 From a terminal, run each as `mimir <tool> [args]` in the project folder
-(or add --root PATH). replace_symbol reads the new source from --file or stdin.
+(or add --root PATH). replace_symbol reads the new source from --file or stdin;
+insert_symbol and create_file read it from --source or stdin.
 Exit code is 1 when a check fails or a command reports an ERROR."""
 
 
@@ -42,6 +45,14 @@ def _parser() -> argparse.ArgumentParser:
     r = sub.add_parser("replace_symbol", help="rewrite a symbol by name")
     r.add_argument("name")
     r.add_argument("--file", help="read the new source from this file instead of stdin")
+    i = sub.add_parser("insert_symbol", help="add a new function/method/class to a file")
+    i.add_argument("file")
+    i.add_argument("--after", help="insert right after this symbol")
+    i.add_argument("--into", help="insert at the end of this class")
+    i.add_argument("--source", help="read the new code from this file instead of stdin")
+    c = sub.add_parser("create_file", help="create a new file")
+    c.add_argument("path")
+    c.add_argument("--source", help="read the content from this file instead of stdin")
     sub.add_parser("check", help="syntax, lint and tests").add_argument("files", nargs="*")
     sub.add_parser("checkpoint", help="save a snapshot").add_argument("label", nargs="?", default="")
     sub.add_parser("list_checkpoints", help="list snapshots")
@@ -91,13 +102,18 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "guide":
         print(m.guide() + CLI_NOTE)
         return
+    def read_source(path: str | None) -> str:
+        if path:
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+        return sys.stdin.read()
+
     if args.cmd == "replace_symbol":
-        if args.file:
-            with open(args.file, encoding="utf-8") as f:
-                source = f.read()
-        else:
-            source = sys.stdin.read()
-        out = m.replace_symbol(args.name, source)
+        out = m.replace_symbol(args.name, read_source(args.file))
+    elif args.cmd == "insert_symbol":
+        out = m.insert_symbol(args.file, read_source(args.source), after=args.after, into=args.into)
+    elif args.cmd == "create_file":
+        out = m.create_file(args.path, read_source(args.source))
     else:
         call = {
             "repo_map": lambda: m.repo_map(),

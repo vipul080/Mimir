@@ -14,7 +14,8 @@ from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
 DEMO = Path(__file__).parent.parent / "demo_shop"
-EXPECTED_TOOLS = {"repo_map", "outline", "get_symbol", "who_calls", "replace_symbol", "check",
+EXPECTED_TOOLS = {"repo_map", "outline", "get_symbol", "who_calls", "replace_symbol", "insert_symbol",
+                  "create_file", "check",
                   "checkpoint", "list_checkpoints", "diff_since", "restore"}
 
 
