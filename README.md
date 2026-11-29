@@ -80,25 +80,28 @@ harness use.
 this ever changes. Always follow your AI provider's current terms; this
 describes how Mimir works, not their policies.
 
-## Setup
+## Install
+
+Needs Python 3.10 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```powershell
-git clone https://github.com/vipul080/Mimir
-cd Mimir
-uv venv --python 3.10 .venv
-uv pip install --python .venv -e .
+uv tool install git+https://github.com/vipul080/Mimir
 ```
 
-This gives you the `mimir` command at `.venv\Scripts\mimir.exe`. In the
-examples below, replace `C:\path\to\Mimir` with where you cloned it and
-`C:\path\to\project` with the project the AI should work on.
+This puts the `mimir` and `mimir-dashboard` commands on your `PATH`. To pin
+a release, add its tag: `git+https://github.com/vipul080/Mimir@v0.1.0`.
+
+In the examples below, replace `C:\path\to\project` with the project the AI
+should work on. If you installed from a clone instead (see
+[Development](#development)), replace `mimir` with the full path
+`C:\path\to\Mimir\.venv\Scripts\mimir.exe`.
 
 ## Connect your AI
 
 ### Claude Code
 
 ```powershell
-claude mcp add mimir -- C:\path\to\Mimir\.venv\Scripts\mimir.exe serve C:\path\to\project
+claude mcp add mimir -- mimir serve C:\path\to\project
 ```
 
 ### Gemini CLI
@@ -109,7 +112,7 @@ Add to `~/.gemini/settings.json` (or `.gemini/settings.json` in the project):
 {
   "mcpServers": {
     "mimir": {
-      "command": "C:\\path\\to\\Mimir\\.venv\\Scripts\\mimir.exe",
+      "command": "mimir",
       "args": ["serve", "C:\\path\\to\\project"]
     }
   }
@@ -122,7 +125,7 @@ Add to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.mimir]
-command = 'C:\path\to\Mimir\.venv\Scripts\mimir.exe'
+command = 'mimir'
 args = ['serve', 'C:\path\to\project']
 ```
 
@@ -139,7 +142,7 @@ Add to `.vscode/mcp.json` in the project:
   "servers": {
     "mimir": {
       "type": "stdio",
-      "command": "C:\\path\\to\\Mimir\\.venv\\Scripts\\mimir.exe",
+      "command": "mimir",
       "args": ["serve", "C:\\path\\to\\project"]
     }
   }
@@ -214,9 +217,13 @@ logged to `<project>/.mimir/activity.jsonl`.
 - `demo_shop/` (Python) and `demo_shop_java/` (Maven) contain the same deliberate discount bug.
 - `python demo.py` drives the Python one over real MCP, the way an agent would. It maps the project, finds the failure, reads only the suspect function, saves a checkpoint, makes a broken edit (refused) and a wrong fix (caught by tests), rolls back, then fixes the bug.
 
-## Tests
+## Development
 
 ```powershell
+git clone https://github.com/vipul080/Mimir
+cd Mimir
+uv venv --python 3.10 .venv
+uv pip install --python .venv -e .
 .venv\Scripts\python -m pytest
 ```
 
